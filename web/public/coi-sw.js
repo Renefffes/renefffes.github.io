@@ -34,13 +34,15 @@ function isolate(res) {
 	return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
 
-function list() {
-	parts ??= fetch(PARTS, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : { files: {} })).catch(() => { parts = null; return { files: {} }; });
+function list(fresh) {
+	if (fresh) parts = null;
+	parts ??= fetch(PARTS, { cache: "no-store" }).then((r) => (r.ok ? r.json() : { files: {} })).catch(() => { parts = null; return { files: {} }; });
 	return parts;
 }
 
 async function image(r, name) {
-	const f = (await list()).files[name];
+	// A new image (a newer deploy than the list held) re-reads the list.
+	const f = (await list()).files[name] ?? (await list(true)).files[name];
 	if (!f) return fetch(r).then(isolate);
 	const head = {
 		"accept-ranges": "bytes", etag: f.etag, "content-type": "application/octet-stream",
