@@ -10,7 +10,7 @@
 # "debian", so the page's apps install as on Debian.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-export KW_DEBIAN_IMAGE=mint KW_DEBIAN_HOOK="$here/hook.sh" KW_DEBIAN_INSTALL_TIMEOUT=5400
+export KW_DEBIAN_IMAGE=mint KW_DEBIAN_HOOK="$here/hook.sh" KW_DEBIAN_INSTALL_TIMEOUT=5400 KW_DEBIAN_INSTALL_MEM=4096
 export KW_DEBIAN_EXTRA_PACKAGES="xwayland x11-xserver-utils libdecor-0-plugin-1-cairo xfce4-session xfwm4 xfce4-panel
  xfdesktop4 xfce4-settings xfce4-terminal thunar dbus-x11 librsvg2-common fonts-dejavu-core xfce4-whiskermenu-plugin
  xfce4-notifyd mousepad ristretto galculator xfce4-taskmanager firefox-esr libarchive-tools"

@@ -85,6 +85,7 @@ const DEFAULT_LUMA = 0.04;
 
 /** Built-in wallpapers, drawn in CSS. */
 export const PRESETS: Preset[] = [
+	{ id: "mint", name: "Linux Mint", css: "#0d1a10 url(/mint-wallpaper.jpg) center / cover no-repeat", luma: 0.41 },
 	{ id: "graphite", name: "Graphite", css: "linear-gradient(165deg, #2a2a2a 0%, #131313 45%, #050505 100%)", luma: 0.08 },
 	{ id: "midnight", name: "Midnight", css: "radial-gradient(120% 90% at 15% 0%, #1d2c52 0%, #0a1328 45%, #03050b 100%)", luma: 0.06 },
 	{ id: "aurora", name: "Aurora", css: "radial-gradient(80% 60% at 82% 8%, rgb(30 170 135 / 50%), transparent 70%), radial-gradient(90% 70% at 8% 35%, rgb(80 64 190 / 50%), transparent 70%), linear-gradient(#06080f, #020305)", luma: 0.1 },
@@ -122,7 +123,7 @@ export const PHOTOS: Photo[] = [
 	{ id: "16", author: "Paul Jarvis", w: 2500, h: 1667, src: "gkT4FfgHO5o" },
 ];
 
-export const DEFAULT_PREFS: Prefs = { wallpaper: { kind: "random" }, dim: DIM_DEFAULT, blur: false, last: null };
+export const DEFAULT_PREFS: Prefs = { wallpaper: { kind: "preset", id: "mint" }, dim: DIM_DEFAULT, blur: false, last: null };
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const isStr = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length < 200;

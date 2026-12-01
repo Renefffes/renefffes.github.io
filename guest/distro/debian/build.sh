@@ -322,7 +322,7 @@ else
 	echo "debian: installing $DEBIAN_PACKAGES ($n packages) in the image" >&2
 	genimage
 	u=/run/kw-lower/kw/tmp/upper
-	node "$guest/tools/vm-run.ts" "$kernel" "$distro_out/$gen.erofs" --timeout "${KW_DEBIAN_INSTALL_TIMEOUT:-900}" \
+	node "$guest/tools/vm-run.ts" "$kernel" "$distro_out/$gen.erofs" --mem "${KW_DEBIAN_INSTALL_MEM:-512}" --timeout "${KW_DEBIAN_INSTALL_TIMEOUT:-900}" \
 		--get /tmp/kw-pkgs.tar="$distro_out/$gen.pkgs.tar" --get /tmp/kw-gone="$distro_out/$gen.gone" "
 		set -e
 		[ -d $u ]
