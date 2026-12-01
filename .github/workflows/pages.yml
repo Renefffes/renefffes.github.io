@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Pooya Parsa <pooya@pi0.io>
+# The page on GitHub Pages, from this repository's release "images": the
+# base bundle (unkernel.wasm), the images (*.erofs) and distros.json, built
+# locally (kernel/build.sh base, guest/build.sh distro mint alpine) and
+# attached there by hand, since an image takes hours to build. The page is
+# built as static files (NITRO_PRESET=static) and made ready for Pages by
+# web/scripts/gh-pages.ts (isolation through public/coi-sw.js, images in
+# parts under 100 MB).
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - name: Images from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/images"
+          gh release download images -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/images"
+          ls -la "$RUNNER_TEMP/images"
+      - name: Build
+        working-directory: web
+        env:
+          NITRO_PRESET: static
+          KW_KERNEL: ${{ runner.temp }}/images/unkernel.wasm
+          KW_DISTROS: ${{ runner.temp }}/images
+          KW_GL: "0"
+          KW_VK: "0"
+        run: pnpm exec vite build && node scripts/gh-pages.ts
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/.output/public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

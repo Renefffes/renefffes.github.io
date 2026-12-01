@@ -81,8 +81,14 @@ set -euo pipefail
 . "$guest/distro/debian/pins.sh"       # DEBIAN_*, WLANDR_*, XWS_*
 umask 022
 here="$guest/distro/debian"
+# Images derived from this one (guest/distro/mint) set KW_DEBIAN_IMAGE (the
+# image's name), KW_DEBIAN_EXTRA_PACKAGES and KW_DEBIAN_HOOK (a file sourced
+# before the final image, with $stage).
+img="${KW_DEBIAN_IMAGE:-debian}"
 
-distro_unpack debian DEBIAN   # $stage, $DEBIAN_TARBALL
+distro_unpack "$img" DEBIAN   # $stage, $DEBIAN_TARBALL
+# The apps and the kw layer key on the distro family.
+echo debian > "$stage/usr/lib/kw-distro"
 
 # apt (no recommends, no pdiffs, no pty: rootfs/etc/apt/apt.conf.d/90kw,
 # installed below) and debconf: it asks nothing (DEBIAN_FRONTEND=
@@ -237,7 +243,7 @@ chmod 755 "$stage/usr/lib/kw/xwayland-satellite"
 # starts at boot (the system bus is the package dbus).
 # libxcb-cursor0, libfontconfig1: xwayland-satellite's libraries (with
 # fontconfig's DejaVu fonts, about 7 MiB installed).
-DEBIAN_PACKAGES="curl wget ca-certificates unzip procps less vim-tiny xz-utils zstd iproute2 htop tmux sudo libatomic1 sysv-rc dbus-daemon libxcb-cursor0 libfontconfig1"
+DEBIAN_PACKAGES="curl wget ca-certificates unzip procps less vim-tiny xz-utils zstd iproute2 htop tmux sudo libatomic1 sysv-rc dbus-daemon libxcb-cursor0 libfontconfig1${KW_DEBIAN_EXTRA_PACKAGES:+ $KW_DEBIAN_EXTRA_PACKAGES}"
 # Both are made by the image's own programs: the tree as it is at that
 # point becomes a first image (erofs, uncompressed), which boots on the
 # distroless bundle (guest/tools/vm-run.ts); files come out over exec's
@@ -267,8 +273,8 @@ DEBIAN_PACKAGES="curl wget ca-certificates unzip procps less vim-tiny xz-utils z
 #    identical.
 mktree_opts=(--keep-mtime var/lib/apt/lists)
 kernel="$base_bundle"
-gen=debian-aptgen
-genimage() { (KW_DISTRO_FORMATS=erofs KW_EROFS_COMPRESS=none KW_DISTRO_HINT=0 distro_images "$gen" "$stage" "$DEBIAN_TARBALL" "debian-$DEBIAN_VERSION" "${mktree_opts[@]}") >/dev/null; }
+gen=$img-aptgen
+genimage() { (KW_DISTRO_FORMATS=erofs KW_EROFS_COMPRESS=none KW_DISTRO_HINT=0 distro_images "$gen" "$stage" "$DEBIAN_TARBALL" "$img-$DEBIAN_VERSION" "${mktree_opts[@]}") >/dev/null; }
 if [ ! -f "$kernel" ] || ! command -v node >/dev/null; then
 	echo "debian: WARNING: no $kernel (kernel/build.sh base) or no node: the image has no apt cache" \
 		"(apt parses the package lists, 12 s, at its first command) and not $DEBIAN_PACKAGES" >&2
@@ -316,7 +322,7 @@ else
 	echo "debian: installing $DEBIAN_PACKAGES ($n packages) in the image" >&2
 	genimage
 	u=/run/kw-lower/kw/tmp/upper
-	node "$guest/tools/vm-run.ts" "$kernel" "$distro_out/$gen.erofs" --timeout 900 \
+	node "$guest/tools/vm-run.ts" "$kernel" "$distro_out/$gen.erofs" --timeout "${KW_DEBIAN_INSTALL_TIMEOUT:-900}" \
 		--get /tmp/kw-pkgs.tar="$distro_out/$gen.pkgs.tar" --get /tmp/kw-gone="$distro_out/$gen.gone" "
 		set -e
 		[ -d $u ]
@@ -400,14 +406,15 @@ mv "$stage/usr/lib/kw-commands.new" "$stage/usr/lib/kw-commands"
 KW_WARM_SCRIPT='apt-cache show bash >/dev/null; apt-cache policy >/dev/null; apt show bash >/dev/null 2>&1; apt-get -s install git >/dev/null; dpkg -l >/dev/null'
 KW_WARM_EXCLUDE='var/lib/apt/lists/* var/cache/apt/*.bin'
 KW_WARM_FILES='usr/lib/apt/methods/http usr/bin/dpkg-deb usr/bin/dpkg-split'
-distro_images debian "$stage" "$DEBIAN_TARBALL" "debian-$DEBIAN_VERSION" "${mktree_opts[@]}" "${user_owner[@]}"
+[ -z "${KW_DEBIAN_HOOK:-}" ] || . "$KW_DEBIAN_HOOK"
+distro_images "$img" "$stage" "$DEBIAN_TARBALL" "$img-$DEBIAN_VERSION" "${mktree_opts[@]}" "${user_owner[@]}"
 # apt in each final image takes the cache as it is: a new one would have
 # been written to the upper layer, with a new mtime.
 if [ -f "$stage/var/cache/apt/srcpkgcache.bin" ]; then
 	for fmt in $KW_DISTRO_FORMATS; do
-		node "$guest/tools/vm-run.ts" "$kernel" "$distro_out/debian.$fmt" --timeout 120 \
+		node "$guest/tools/vm-run.ts" "$kernel" "$distro_out/$img.$fmt" --timeout 120 \
 			'apt-cache policy bash >/dev/null && c=/var/cache/apt/srcpkgcache.bin &&
 			[ "$(stat -c %Y $c)" = "$(stat -c %Y /etc/apt/sources.list.d/debian.sources)" ]' ||
-			{ echo "debian: apt in debian.$fmt does not take its srcpkgcache.bin" >&2; exit 1; }
+			{ echo "debian: apt in $img.$fmt does not take its srcpkgcache.bin" >&2; exit 1; }
 	done
 fi

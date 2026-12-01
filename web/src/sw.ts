@@ -61,6 +61,7 @@ async function register(): Promise<ServiceWorkerRegistration> {
 export function dropLegacyScope(): void {
 	if (!swSupported()) return;
 	navigator.serviceWorker.getRegistration("/").then((old) => {
-		if (old && new URL(old.scope).pathname === "/") return old.unregister();
+		const script = (old?.active ?? old?.waiting ?? old?.installing)?.scriptURL;
+		if (old && new URL(old.scope).pathname === "/" && script && new URL(script).pathname === SW_URL) return old.unregister();
 	}).catch(() => {});
 }

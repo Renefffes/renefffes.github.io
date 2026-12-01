@@ -33,7 +33,7 @@
 	--color-warn: #f5a524;
 	--color-err: #ff6166;
 	--color-off: #8f8f8f;
-	--color-accent: #52a8ff;
+	--color-accent: #8fd14f;
 	--color-ink: #fff;
 }
 
@@ -156,7 +156,7 @@
 	--color-warn: #a35200;
 	--color-err: #c4161c;
 	--color-off: #737373;
-	--color-accent: #0068d6;
+	--color-accent: #2f8f3a;
 	--color-ink: #000;
 	--tb-shadow: 0 1px 1px rgb(255 255 255 / 40%);
 	--tb-solid: rgb(250 250 250 / 92%);
@@ -630,7 +630,7 @@
 :root[data-theme="light"] :where(#app:not(.compact)) #topbar:where(:not([data-dark])) {
 	--color-bg: #000; --color-surface: #0a0a0a; --color-hover: #1a1a1a; --color-line: #242424; --color-line-strong: #333;
 	--color-fg: #ededed; --color-muted: #a1a1a1; --color-faint: #7d7d7d; --color-ok: #45d483; --color-warn: #f5a524;
-	--color-err: #ff6166; --color-off: #8f8f8f; --color-accent: #52a8ff; --color-ink: #fff;
+	--color-err: #ff6166; --color-off: #8f8f8f; --color-accent: #8fd14f; --color-ink: #fff;
 	--tb-shadow: 0 1px 2px rgb(0 0 0 / 60%);
 }
 /* Over a light wallpaper (desktop.ts: data-wallpaper on the root), unless the

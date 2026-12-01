@@ -12,6 +12,8 @@ export const DEFAULT_MEMORY_FALLBACK_MIB: readonly number[] = Object.freeze([102
 export function isMobile(): boolean {
 	const nav = globalThis.navigator as Navigator | undefined;
 	if (!nav) return false;
+	// ChromeOS: a laptop, even with a touch screen or in tablet mode.
+	if (/CrOS/.test(nav.userAgent ?? "")) return false;
 	const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 	return coarse || /Android|iPhone|iPad|Mobi/i.test(nav.userAgent ?? "");
 }
@@ -19,13 +21,14 @@ export function isMobile(): boolean {
 /**
  * A memory size for this device: from navigator.deviceMemory (secure
  * contexts only) when known, else 512 MiB on phones and 2 GiB otherwise
- * (at most 512 MiB on a phone whatever it reports). Memory the guest never
- * touches costs the host nothing.
+ * (at most 512 MiB on a phone whatever it reports; 1.5 GiB on a 4 GB laptop
+ * such as a Chromebook, where a desktop and a browser in the guest need
+ * more than 512 MiB). Memory the guest never touches costs the host nothing.
  */
 export function autoMemoryMiB(opts: { mobile?: boolean } = {}): { mib: number; why: string } {
 	const devMem = (globalThis.navigator as (Navigator & { deviceMemory?: number }) | undefined)?.deviceMemory;
 	const mobile = opts.mobile ?? isMobile();
-	if (devMem) return { mib: devMem <= 1 ? 96 : devMem <= 2 ? 256 : devMem <= 4 || mobile ? 512 : 2048, why: `auto: device reports ${devMem} GB` };
+	if (devMem) return { mib: devMem <= 1 ? 96 : devMem <= 2 ? 256 : mobile ? 512 : devMem <= 4 ? 1536 : 2048, why: `auto: device reports ${devMem} GB` };
 	if (mobile) return { mib: 512, why: "auto: mobile device" };
 	return { mib: 2048, why: "auto" };
 }

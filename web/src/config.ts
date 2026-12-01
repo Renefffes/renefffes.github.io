@@ -197,10 +197,10 @@
 //                                      on one CPU as usual (smpBlocker(), boot.ts). A session
 //                                      suspended on N CPUs resumes on N (a load that boots
 //                                      another count offers to reload on N: CPUS_ONCE_KEY).
-//                                      Default in worker mode: the suggested count (half the
-//                                      threads, at most SUGGESTED_CPUS: 4 on desktops, 2 in
-//                                      Firefox and on phones; one on fewer than 4 threads),
-//                                      else one.
+//                                      Default in worker mode: the suggested count (all threads
+//                                      but one on desktops, at most SUGGESTED_CPUS: 6 there;
+//                                      half the threads, at most 2, in Firefox and on phones;
+//                                      one on fewer than 3 threads), else one.
 //                                      ?cpus=1: one CPU, the UP kernel.
 //   ?autosuspend=now|<s>|0             save the machine and pause it by itself once the tab has been
 //                                      hidden that long (now: at once; seconds; 0: never); it goes
@@ -233,10 +233,12 @@ export interface DistroEntry {
 	imageId?: string;
 }
 
-/** The images offered, debian first. */
-export const DISTROS_OFFERED: readonly DistroEntry[] = DISTROS;
-/** The ?distro= default. */
-export const DEFAULT_DISTRO = DISTROS_OFFERED.find((d) => d.name === "debian")?.name ?? DISTROS_OFFERED[0]?.name ?? "none";
+/** The images offered, mint first. */
+export const DISTROS_OFFERED: readonly DistroEntry[] = [...DISTROS].sort((a, b) => Number(b.name === "mint") - Number(a.name === "mint"));
+/** The ?distro= default: Mint (guest/distro/mint), else Debian. */
+/** The family an image's packages and apps are those of: the Mint image is Debian with Mint's look. */
+export const distroFamily = (name: string): string => (name === "mint" ? "debian" : name);
+export const DEFAULT_DISTRO = DISTROS_OFFERED.find((d) => d.name === "mint")?.name ?? DISTROS_OFFERED.find((d) => d.name === "debian")?.name ?? DISTROS_OFFERED[0]?.name ?? "none";
 
 /**
  * Plain-HTTP hosts the guest's network answers with fetch() (net.ts), each
@@ -527,7 +529,7 @@ export function tailscaleBlocker(server: string, key: string, pageProtocol: stri
 }
 
 /** The distros whose Mesa has the virgl driver (Alpine's has none). */
-export const GL_DISTROS: readonly string[] = ["debian"];
+export const GL_DISTROS: readonly string[] = ["debian", "mint"];
 
 /** The GL option's default: on where the display is (?display=0: off). */
 export function glDefault(display: boolean): boolean {
@@ -547,7 +549,7 @@ export function glBlocker(): string | null {
 }
 
 /** The distros the page offers guest Vulkan on (Debian's loader and vulkan-tools; Alpine is untested). */
-export const VK_DISTROS: readonly string[] = ["debian"];
+export const VK_DISTROS: readonly string[] = ["debian", "mint"];
 
 /**
  * Why this page cannot offer guest Vulkan, or null: no translator in the
@@ -612,7 +614,7 @@ export function smpBlocker(): string | null {
  * two fast cores, 4 threads reported: 1.3-1.6x on 2 CPUs, 1.8-2.0x on 4,
  * which would leave the browser no thread of its own).
  */
-export const SUGGESTED_CPUS = { desktop: 4, firefox: 2, mobile: 2 };
+export const SUGGESTED_CPUS = { desktop: 6, firefox: 2, mobile: 2 };
 
 /** JavaScriptCore: Safari, and every browser on iOS (CriOS and FxiOS are WebKit too, without "Chrome/"). */
 export function webkitEngine(ua = navigator.userAgent): boolean {
@@ -678,13 +680,14 @@ export function readConfig(search: string = location.search, saved: Record<strin
 	const workerParam = workerAsked ? params.get("worker") === "1" : workerDefault;
 	// CPUs: as many as asked where the page can, never more than the host's
 	// threads; by default the suggestion, in worker mode where the page can
-	// boot the SMP kernel. The suggestion leaves half the threads to the host
-	// (the page, the browser, other tabs): a guest CPU whose thread the host
+	// boot the SMP kernel. On desktops (Chromebooks included) the suggestion
+	// leaves one thread to the host (the page and the browser), elsewhere half: a guest CPU whose thread the host
 	// deschedules stalls the others when they wait for it (.agents/status.md, SMP).
 	const hc = navigator.hardwareConcurrency || 1;
 	const cpuMax = Math.max(1, Math.min(MAX_CPUS, hc));
 	const cap = mobile ? SUGGESTED_CPUS.mobile : /Firefox\//.test(navigator.userAgent) ? SUGGESTED_CPUS.firefox : SUGGESTED_CPUS.desktop;
-	const half = Math.min(cap, Math.floor(hc / 2));
+	const desktopCap = cap === SUGGESTED_CPUS.desktop;
+	const half = Math.min(cap, desktopCap ? hc - 1 : Math.floor(hc / 2));
 	const cpuSuggested = half >= 2 ? Math.min(half, cpuMax) : 0;
 	const smpBlocked = smpBlocker();
 	const cpuDefault = !smpBlocked && workerParam && cpuSuggested ? cpuSuggested : 1;
@@ -811,7 +814,7 @@ export function readConfig(search: string = location.search, saved: Record<strin
 		vkWhy,
 		shm: url.get("shm") !== "0",
 		wlGpu: url.get("wlgpu") !== "0",
-		va: url.get("va") !== "0" && distro?.name === "debian" && typeof (globalThis as { VideoDecoder?: unknown }).VideoDecoder === "function" ? (url.get("va") === "cpu" ? { upload: "cpu" } : true) : false,
+		va: url.get("va") !== "0" && distroFamily(distro?.name ?? "none") === "debian" && typeof (globalThis as { VideoDecoder?: unknown }).VideoDecoder === "function" ? (url.get("va") === "cpu" ? { upload: "cpu" } : true) : false,
 		mobile,
 		coarse,
 		mobileUA,

@@ -83,6 +83,8 @@ import { getFile, getFiles, pushFile, pushFiles, type FileSpec } from "./downloa
 import { fmtMiB } from "./format.ts";
 import { cancelInstall, cleanLine, InstallCancelled, packageParser, runInstall, showInstaller, type InstallCtl } from "./installer.ts";
 import { keyFor, PREFIX } from "./keys.ts";
+import mintDesktop from "./apps/desktop/mint.ts";
+import { distroFamily } from "./config.ts";
 import { KW } from "./kw.ts";
 import { isHeld, isRunning, ui$ } from "./store.ts";
 import { selectTerminal } from "./terminals.ts";
@@ -94,6 +96,8 @@ import { wm } from "./wm.ts";
 
 const DISTROS: Distro[] = ["alpine", "debian"];
 const isDistro = (s: string): s is Distro => (DISTROS as string[]).includes(s);
+/** This boot's distro family (config.ts distroFamily: the Mint image is Debian). */
+const guestFamily = (): string => distroFamily(KW.config.guest);
 
 /** What had the keyboard focus when the launcher opened (null: nothing, the page's body). */
 let before: HTMLElement | null = null;
@@ -132,7 +136,7 @@ export function appDistros(d: TerminalApp): Distro[] | null {
 
 /** The packages a terminal app installs on this boot's distro. */
 export function appPackages(d: TerminalApp): string[] {
-	const g = KW.config.guest;
+	const g = guestFamily();
 	return isDistro(g) ? d.packages?.[g] ?? [] : [];
 }
 
@@ -153,7 +157,7 @@ export function unavailable(d: AppDef): string | null {
 	const noBluetooth = d.needs?.bluetooth ? webBluetoothBlocker() : undefined;
 	if (noBluetooth) return `needs Bluetooth: ${noBluetooth}`;
 	const on = appDistros(d);
-	const g = KW.config.guest;
+	const g = guestFamily();
 	if (on && !(isDistro(g) && on.includes(g)))
 		return `runs on ${on.map((x) => DISTRO_NAMES[x]).join(" or ")}; this boot runs ${g === "none" ? "no distro" : isDistro(g) ? DISTRO_NAMES[g] : g} (Options, Distro)`;
 	return null;
@@ -231,7 +235,7 @@ function installedTest(d: TerminalApp): string {
 	const pkgs = appPackages(d);
 	if (!pkgs.length) return "";
 	const pk = pkgs.map(q).join(" ");
-	if (KW.config.guest === "alpine") return `apk info -e ${pk} >/dev/null 2>&1`;
+	if (guestFamily() === "alpine") return `apk info -e ${pk} >/dev/null 2>&1`;
 	return `[ "$(dpkg-query -W -f='\${db:Status-Status}\\n' ${pk} 2>/dev/null | grep -cx installed)" = ${pkgs.length} ]`;
 }
 
@@ -249,7 +253,7 @@ export function installScript(d: TerminalApp): string | null {
 	const pkgs = appPackages(d);
 	const pk = pkgs.map(q).join(" ");
 	let install: string;
-	if (KW.config.guest === "alpine") {
+	if (guestFamily() === "alpine") {
 		install = (d.community ? step("$SUDO /etc/kw-apk-enable   # community") : "") + step(`$SUDO apk add ${pkgs.join(" ")}`, `$SUDO apk add ${pk}`);
 	} else {
 		// stdin from /dev/null: dpkg would eat what was typed ahead. The image's
@@ -504,7 +508,7 @@ async function prepare(vm: KernelHandle, d: TerminalApp, dir: string, ctl: Insta
 	if (!plan.packages) return;
 	ctl.stage("packages", null);
 	ctl.step("Installing packages…");
-	const parse = packageParser(KW.config.guest as Distro);
+	const parse = packageParser(guestFamily() as Distro);
 	let lastError = "";
 	const onLine = (raw: string) => {
 		const line = cleanLine(raw);
@@ -559,6 +563,13 @@ export async function waitPort(vm: KernelHandle, port: number, timeout: number, 
 			await new Promise((r) => setTimeout(r, 1000));
 		}
 	}
+}
+
+/** The Mint image's desktop, started once the guest is up (boot.ts); ?desktop=0 or ?showcase: not. */
+export function mintDesktopFromUrl(): void {
+	const q = new URLSearchParams(location.search);
+	if (KW.config.guest !== "mint" || q.get("desktop") === "0" || q.has("showcase")) return;
+	void launch(mintDesktop);
 }
 
 /** ?showcase: the scripted tour of the apps, for a recording (showcase.ts). Called once the guest is up (boot.ts). */
